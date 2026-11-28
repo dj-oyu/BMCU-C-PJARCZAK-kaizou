@@ -25,6 +25,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -151,8 +152,19 @@ def build_adapter(source: Path, out: Path, defines: list[str] = ()) -> None:
     env = os.environ.copy()
     env["ZIG_GLOBAL_CACHE_DIR"] = str(ROOT / ".pio" / "zig-global")
     env["ZIG_LOCAL_CACHE_DIR"] = str(ROOT / ".pio" / "zig-local")
-    subprocess.run([zig, "c++", "-x", "c++", "-std=c++11", *defines, "-Isrc", str(source),
-                    "-o", str(out)], cwd=ROOT, env=env, check=True)
+    command = [zig, "c++", "-x", "c++", "-std=c++11", *defines, "-Isrc", str(source),
+               "-o", str(out)]
+    # zig on Windows sometimes fails to open its own lib files while checking
+    # the cache ("sub-compilation of libcxxabi failed ... file_open
+    # Unexpected"), several builds in a row at times. A real compile error
+    # fails every attempt, so retrying hides nothing.
+    if os.name == "nt":
+        for _ in range(2):
+            if subprocess.run(command, cwd=ROOT, env=env).returncode == 0:
+                return
+            print("zig build failed, retrying", file=sys.__stderr__)
+            time.sleep(1)
+    subprocess.run(command, cwd=ROOT, env=env, check=True)
 
 
 def replay(kind: str, args, tmp_path: Path, defines: list[str] = ()) -> int:
