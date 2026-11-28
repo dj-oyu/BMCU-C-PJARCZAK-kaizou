@@ -23,11 +23,16 @@ WITNESSES = {
 }
 
 
+# The resolved path, not the bare name: on Windows npm installs quint.cmd,
+# which which() finds through PATHEXT but CreateProcess will not start.
+QUINT = shutil.which("quint")
+
+
 def _quint(*args):
-    return subprocess.run(["quint", *args], cwd=ROOT, capture_output=True, text=True)
+    return subprocess.run([QUINT, *args], cwd=ROOT, capture_output=True, text=True)
 
 
-@unittest.skipIf(shutil.which("quint") is None, "quint is not installed")
+@unittest.skipIf(QUINT is None, "quint is not installed")
 class QuintSpecTests(unittest.TestCase):
     def test_typechecks(self):
         for spec in (MERGER, ZONE):
